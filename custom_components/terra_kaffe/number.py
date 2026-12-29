@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import TerraKaffeConfigEntry, TerraKaffeDataUpdateCoordinator
 from .entity import TerraKaffeEntity
-from .twin import parse_grind, to_int
+from .twin import format_grind, parse_grind, to_int
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -26,6 +26,7 @@ class TerraKaffeNumberDescription(NumberEntityDescription):
 
     path: str
     read_fn: Any = to_int
+    write_fn: Any = int
 
 
 NUMBERS: tuple[TerraKaffeNumberDescription, ...] = (
@@ -38,6 +39,7 @@ NUMBERS: tuple[TerraKaffeNumberDescription, ...] = (
         native_step=1,
         mode=NumberMode.SLIDER,
         read_fn=parse_grind,
+        write_fn=format_grind,
         entity_category=EntityCategory.CONFIG,
     ),
     TerraKaffeNumberDescription(
@@ -92,6 +94,7 @@ class TerraKaffeNumber(TerraKaffeEntity, NumberEntity):
     async def async_set_native_value(self, value: float) -> None:
         """Set the value on the machine."""
         await self.coordinator._write(
-            self.entity_description.path, int(value)
+            self.entity_description.path,
+            self.entity_description.write_fn(value),
         )
         await self.coordinator.async_request_refresh()

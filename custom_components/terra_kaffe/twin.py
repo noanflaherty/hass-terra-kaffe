@@ -304,6 +304,11 @@ def parse_grind(value: Any) -> int | None:
     return to_int(value)
 
 
+def format_grind(value: float) -> str:
+    """Format a grind setting for the twin: ``"N|0"``."""
+    return f"{int(value)}|0"
+
+
 def decode_recipe(recipe: str) -> dict[str, str]:
     """Decode ``$52|f70|e1`` into ``{"type": "52", "f": "70", "e": "1"}``."""
     out: dict[str, str] = {}

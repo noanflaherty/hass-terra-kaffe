@@ -13,6 +13,7 @@ import base64
 import json
 import time
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from aiohttp import ClientError, ClientSession, WSMsgType
 from yarl import URL
@@ -29,16 +30,21 @@ RETRY_MAX = 600  # seconds
 HEALTHY_AFTER = 60  # seconds
 
 
-def token_roles(url: str) -> list[str]:
-    """Return the roles the connection token grants (empty if unreadable)."""
+def _decode_jwt_claims(url: str) -> dict[str, Any]:
+    """Decode JWT claims from the access_token query param (no verification)."""
     try:
         payload = URL(url).query["access_token"].split(".")[1]
-        claims = json.loads(
+        return json.loads(
             base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
         )
-        roles = claims.get("role", [])
     except (KeyError, IndexError, ValueError, AttributeError):
-        return []
+        return {}
+
+
+def token_roles(url: str) -> list[str]:
+    """Return the roles the connection token grants (empty if unreadable)."""
+    claims = _decode_jwt_claims(url)
+    roles = claims.get("role", [])
     if isinstance(roles, str):
         roles = [roles]
     return [r for r in roles if isinstance(r, str)] if isinstance(roles, list) else []
@@ -99,14 +105,20 @@ class TerraKaffePushListener:
         groups = [r.removeprefix(_JOIN_ROLE) for r in roles if r.startswith(_JOIN_ROLE)]
         self.groups = len(groups)
         self.role_kinds = sorted({".".join(r.split(".")[:2]) for r in roles})
+
+        claims = _decode_jwt_claims(url)
+        safe_claims = {
+            k: v for k, v in claims.items()
+            if k not in ("iat", "exp", "nbf", "aud", "sub")
+        }
         LOGGER.debug(
-            "Live updates: %d roles (%s), %d groups to join",
-            len(roles), self.role_kinds, len(groups),
+            "Live updates: %d roles (%s), %d groups to join, claims=%s",
+            len(roles), self.role_kinds, len(groups), safe_claims,
         )
         async with self._session.ws_connect(
             url, heartbeat=HEARTBEAT, protocols=(SUBPROTOCOL,)
         ) as ws:
-            LOGGER.debug("Live updates connected")
+            LOGGER.debug("Live updates connected (protocol=%s)", ws.protocol)
             self.connected = True
             try:
                 for ack_id, group in enumerate(groups, 1):
@@ -116,6 +128,10 @@ class TerraKaffePushListener:
                 # Catch up on anything that changed while disconnected.
                 await self._on_change()
                 async for msg in ws:
+                    LOGGER.debug(
+                        "Live updates frame: type=%s data=%s",
+                        msg.type, msg.data[:500] if isinstance(msg.data, str) else msg.data,
+                    )
                     if is_change(msg.type, msg.data):
                         self.messages += 1
                         await self._on_change()

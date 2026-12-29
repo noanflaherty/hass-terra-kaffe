@@ -98,12 +98,6 @@
       "care_status": {
         "name": "Care status"
       },
-      "grind_setting": {
-        "name": "Grind setting"
-      },
-      "water_hardness": {
-        "name": "Water hardness"
-      },
       "screen_brightness": {
         "name": "Screen brightness"
       },
@@ -170,6 +164,14 @@
       },
       "cancel_brew": {
         "name": "Cancel brew"
+      }
+    },
+    "number": {
+      "grind_setting": {
+        "name": "Grind setting"
+      },
+      "water_hardness": {
+        "name": "Water hardness"
       }
     },
     "switch": {

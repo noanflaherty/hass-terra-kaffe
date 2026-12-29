@@ -139,6 +139,12 @@
       "brew_error": {
         "name": "Brew error"
       },
+      "drip_tray_full": {
+        "name": "Drip tray full"
+      },
+      "drip_tray_removed": {
+        "name": "Drip tray removed"
+      },
       "locked": {
         "name": "Screen lock"
       },

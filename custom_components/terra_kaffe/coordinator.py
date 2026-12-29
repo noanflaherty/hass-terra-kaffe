@@ -28,6 +28,8 @@ from .const import (
 from .push import TerraKaffePushListener
 from .twin import (
     BREW_IDLE_STATES,
+    CARE_DRIP_TRAY_FULL,
+    CARE_DRIP_TRAY_REMOVED,
     POWER_AWAKE,
     POWER_GOING_TO_SLEEP,
     POWER_GOING_TO_WAKE,
@@ -65,6 +67,11 @@ class TerraKaffeData:
     def brew_status(self) -> int | None:
         """Brewing status (0 ready ... 5 error)."""
         return to_int(self.twin.get("brew.status"))
+
+    def care_flag(self, flag: int) -> bool | None:
+        """Whether a care.status bit is set, or None if it is not reported."""
+        care = to_int(self.twin.get("care.status"))
+        return None if care is None else bool(care & flag)
 
 
 class TerraKaffeDataUpdateCoordinator(DataUpdateCoordinator[TerraKaffeData]):
@@ -183,6 +190,10 @@ class TerraKaffeDataUpdateCoordinator(DataUpdateCoordinator[TerraKaffeData]):
             )
         if data.brew_status not in BREW_IDLE_STATES:
             raise HomeAssistantError("The machine is busy and cannot start a drink.")
+        if data.care_flag(CARE_DRIP_TRAY_REMOVED):
+            raise HomeAssistantError("The drip tray is not in place.")
+        if data.care_flag(CARE_DRIP_TRAY_FULL):
+            raise HomeAssistantError("The drip tray is full. Empty it first.")
 
     async def async_brew(self, recipe: Recipe) -> None:
         """Start a drink, subject to the safety checks."""

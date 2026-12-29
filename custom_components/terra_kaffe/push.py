@@ -34,9 +34,10 @@ def _decode_jwt_claims(url: str) -> dict[str, Any]:
     """Decode JWT claims from the access_token query param (no verification)."""
     try:
         payload = URL(url).query["access_token"].split(".")[1]
-        return json.loads(
+        claims = json.loads(
             base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
         )
+        return claims if isinstance(claims, dict) else {}
     except (KeyError, IndexError, ValueError, AttributeError):
         return {}
 
@@ -90,7 +91,7 @@ class TerraKaffePushListener:
             started = time.monotonic()
             try:
                 await self._listen_once()
-            except (TerraKaffeAPIError, ClientError, TimeoutError, ValueError) as err:
+            except (TerraKaffeAPIError, ClientError, TimeoutError) as err:
                 # Only the type: the error text can contain the URL, and the
                 # URL contains an access token.
                 LOGGER.debug("Live updates unavailable: %s", type(err).__name__)

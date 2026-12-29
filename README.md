@@ -68,6 +68,9 @@ ids and tokens mean nothing to the new cloud, so entries cannot be converted.
   [SECURITY.md](SECURITY.md).
 - **State:** `GET /api/devices/{id}/twin` on `mercury.terrakaffeservice.com`,
   polled every 30 seconds. The twin is an Azure IoT Hub device twin.
+- **Live updates:** `GET /api/devices/{id}/websocket` returns a short-lived
+  Azure Web PubSub URL. Any message on it triggers a state read, so changes
+  show up within a few seconds. Polling continues as the fallback.
 - **Brew and cancel:** `POST /api/devices/{id}/command` with
   `{"drink_order": "id^epoch^name^$53|e1|f115"}` or `{"cancel_brew": true}`.
 - **Wake and sleep:** `PUT /api/devices/{id}/twin` with a desired-properties

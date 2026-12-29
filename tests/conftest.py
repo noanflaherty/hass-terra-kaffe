@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -68,6 +69,15 @@ def make_twin(reported, connection_state="Connected"):
         "reported": copy.deepcopy(reported),
         "tags": {},
     }
+
+
+@pytest.fixture(autouse=True)
+def no_push():
+    """Keep the live-update loop out of tests that are not about it."""
+    with patch(
+        "custom_components.terra_kaffe.push.TerraKaffePushListener.run", AsyncMock()
+    ) as run:
+        yield run
 
 
 @pytest.fixture(autouse=True)

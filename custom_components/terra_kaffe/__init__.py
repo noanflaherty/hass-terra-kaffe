@@ -81,7 +81,8 @@ def _coordinator_for(
 
 async def async_setup_entry(hass: HomeAssistant, entry: TerraKaffeConfigEntry) -> bool:
     """Set up Terra Kaffe from a config entry."""
-    api = TerraKaffeAPI(async_get_clientsession(hass))
+    session = async_get_clientsession(hass)
+    api = TerraKaffeAPI(session)
     # Only the offline refresh token is kept. If Terra Kaffe revokes it (for
     # example after a password change) Home Assistant asks for the password.
     api.set_refresh_token(entry.data.get(CONF_REFRESH_TOKEN))
@@ -100,6 +101,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TerraKaffeConfigEntry) -
     # Raises ConfigEntryAuthFailed / ConfigEntryNotReady as appropriate.
     await coordinator.async_config_entry_first_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    coordinator.start_push(session)
     return True
 
 

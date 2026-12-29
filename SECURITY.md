@@ -22,6 +22,9 @@ machine until you change your Terra Kaffe password.
 - Requests only go to `auth.terrakaffeservice.com` and
   `mercury.terrakaffeservice.com` over HTTPS. Redirects are not followed, so
   the bearer token can never be forwarded to another host.
+- Live updates use a short-lived `wss://` URL that Terra Kaffe's API returns.
+  Only hosts under `webpubsub.azure.com` are accepted, the bearer token is not
+  sent there, and the URL is never logged.
 - Device ids from the cloud are validated before they are used in a URL.
 - Recipe strings and drink names are validated and sanitised before they are
   sent to the machine.

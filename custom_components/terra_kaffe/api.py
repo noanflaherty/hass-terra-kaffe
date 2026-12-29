@@ -15,6 +15,7 @@ import re
 import time
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
@@ -33,6 +34,27 @@ TOKEN_EXPIRY_MARGIN = 30
 # Device ids are opaque hex strings from the device list. Anything else is
 # refused before it can be spliced into a URL path.
 _DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+# Live updates come from Azure Web PubSub. The cloud picks the exact host.
+_PUSH_HOST_SUFFIX = ".webpubsub.azure.com"
+
+
+def find_push_url(body: Any) -> str | None:
+    """Return the first trusted ``wss://`` URL in a response of unknown shape."""
+    if isinstance(body, dict):
+        body = list(body.values())
+    if isinstance(body, list):
+        return next((url for item in body if (url := find_push_url(item))), None)
+    if not isinstance(body, str):
+        return None
+    try:
+        parts = urlsplit(body)
+        host = parts.hostname or ""
+    except ValueError:
+        return None
+    trusted = parts.scheme == "wss" and host.endswith(_PUSH_HOST_SUFFIX)
+    return body if trusted else None
 
 
 def validate_device_id(device_id: str) -> str:
@@ -258,6 +280,16 @@ class TerraKaffeAPI:
         if not isinstance(body, dict):
             raise TerraKaffeAPIError("Unexpected twin response")
         return body
+
+    async def async_get_push_url(self, device_id: str) -> str:
+        """Return a short-lived URL for live updates. Treat it as a secret."""
+        validate_device_id(device_id)
+        url = find_push_url(
+            await self._request("GET", f"devices/{device_id}/websocket")
+        )
+        if url is None:
+            raise TerraKaffeAPIError("No live-update URL in the response")
+        return url
 
     async def async_update_desired(
         self, device_id: str, desired: dict[str, Any]

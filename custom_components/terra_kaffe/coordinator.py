@@ -30,6 +30,8 @@ from .twin import (
     BREW_IDLE_STATES,
     CARE_DRIP_TRAY_FULL,
     CARE_DRIP_TRAY_REMOVED,
+    CARE_WASTE_BIN_REMOVED,
+    CARE_WATER_TANK_REMOVED,
     POWER_AWAKE,
     POWER_GOING_TO_SLEEP,
     POWER_GOING_TO_WAKE,
@@ -194,6 +196,10 @@ class TerraKaffeDataUpdateCoordinator(DataUpdateCoordinator[TerraKaffeData]):
             raise HomeAssistantError("The drip tray is not in place.")
         if data.care_flag(CARE_DRIP_TRAY_FULL):
             raise HomeAssistantError("The drip tray is full. Empty it first.")
+        if data.care_flag(CARE_WASTE_BIN_REMOVED):
+            raise HomeAssistantError("The waste bin is not in place.")
+        if data.care_flag(CARE_WATER_TANK_REMOVED):
+            raise HomeAssistantError("The water tank is not in place.")
 
     async def async_brew(self, recipe: Recipe) -> None:
         """Start a drink, subject to the safety checks."""

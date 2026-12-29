@@ -103,6 +103,8 @@ BREW_IDLE_STATES = frozenset({BREW_READY, BREW_DONE})
 # are set during normal operation.
 CARE_DRIP_TRAY_FULL = 1 << 11
 CARE_DRIP_TRAY_REMOVED = 1 << 14
+CARE_WASTE_BIN_REMOVED = 1 << 15
+CARE_WATER_TANK_REMOVED = 1 << 21
 
 # The command endpoint rejects drink orders longer than this.
 DRINK_ORDER_MAX_LEN = 90

@@ -25,6 +25,8 @@ from .twin import (
     BREW_ERROR,
     CARE_DRIP_TRAY_FULL,
     CARE_DRIP_TRAY_REMOVED,
+    CARE_WASTE_BIN_REMOVED,
+    CARE_WATER_TANK_REMOVED,
     to_bool,
 )
 
@@ -79,6 +81,18 @@ BINARY_SENSORS: tuple[TerraKaffeBinarySensorDescription, ...] = (
         translation_key="drip_tray_removed",
         device_class=BinarySensorDeviceClass.PROBLEM,
         is_on_fn=lambda d: d.care_flag(CARE_DRIP_TRAY_REMOVED),
+    ),
+    TerraKaffeBinarySensorDescription(
+        key="waste_bin_removed",
+        translation_key="waste_bin_removed",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        is_on_fn=lambda d: d.care_flag(CARE_WASTE_BIN_REMOVED),
+    ),
+    TerraKaffeBinarySensorDescription(
+        key="water_tank_removed",
+        translation_key="water_tank_removed",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        is_on_fn=lambda d: d.care_flag(CARE_WATER_TANK_REMOVED),
     ),
     TerraKaffeBinarySensorDescription(
         key="locked",

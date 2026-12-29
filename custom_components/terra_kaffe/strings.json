@@ -145,6 +145,12 @@
       "drip_tray_removed": {
         "name": "Drip tray removed"
       },
+      "waste_bin_removed": {
+        "name": "Waste bin removed"
+      },
+      "water_tank_removed": {
+        "name": "Water tank removed"
+      },
       "locked": {
         "name": "Screen lock"
       },

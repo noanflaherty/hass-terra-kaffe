@@ -172,6 +172,14 @@
         "name": "Cancel brew"
       }
     },
+    "number": {
+      "grind_setting": {
+        "name": "Grind setting"
+      },
+      "water_hardness": {
+        "name": "Water hardness"
+      }
+    },
     "switch": {
       "allow_remote_brewing": {
         "name": "Arm remote brewing"

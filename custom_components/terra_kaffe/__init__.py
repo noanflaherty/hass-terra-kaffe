@@ -26,6 +26,7 @@ from .twin import Recipe, clean_drink_name, is_recipe_string
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
+    Platform.NUMBER,
     Platform.SENSOR,
     Platform.SWITCH,
 ]

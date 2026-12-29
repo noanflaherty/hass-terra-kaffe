@@ -22,7 +22,6 @@ from .entity import TerraKaffeEntity
 from .twin import (
     counter_remaining_percent,
     parse_counter,
-    parse_grind,
     parse_recipe_slot,
     to_int,
 )
@@ -177,19 +176,6 @@ SENSORS: tuple[TerraKaffeSensorDescription, ...] = (
         key="care_status",
         translation_key="care_status",
         path="care.status",
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    TerraKaffeSensorDescription(
-        key="grind_setting",
-        translation_key="grind_setting",
-        path="levels.grind",
-        value_fn=parse_grind,
-        entity_category=EntityCategory.DIAGNOSTIC,
-    ),
-    TerraKaffeSensorDescription(
-        key="water_hardness",
-        translation_key="water_hardness",
-        path="levels.water_hardness",
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     TerraKaffeSensorDescription(

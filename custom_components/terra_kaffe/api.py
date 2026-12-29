@@ -57,6 +57,17 @@ def find_push_url(body: Any) -> str | None:
     return body if trusted else None
 
 
+def _safe_keys(body: Any) -> str:
+    """Describe the shape of an API response without exposing secrets."""
+    if isinstance(body, dict):
+        return str(list(body.keys()))
+    if isinstance(body, list):
+        return f"list[{len(body)}]"
+    if isinstance(body, str):
+        return f"str[{len(body)}]"
+    return type(body).__name__
+
+
 def validate_device_id(device_id: str) -> str:
     """Return ``device_id`` if it is safe to put in a URL path."""
     if not isinstance(device_id, str) or not _DEVICE_ID_RE.fullmatch(device_id):
@@ -284,9 +295,9 @@ class TerraKaffeAPI:
     async def async_get_push_url(self, device_id: str) -> str:
         """Return a short-lived URL for live updates. Treat it as a secret."""
         validate_device_id(device_id)
-        url = find_push_url(
-            await self._request("GET", f"devices/{device_id}/websocket")
-        )
+        body = await self._request("GET", f"devices/{device_id}/websocket")
+        LOGGER.debug("Websocket endpoint response keys: %s", _safe_keys(body))
+        url = find_push_url(body)
         if url is None:
             raise TerraKaffeAPIError("No live-update URL in the response")
         return url

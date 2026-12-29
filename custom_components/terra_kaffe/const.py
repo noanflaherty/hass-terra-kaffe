@@ -22,7 +22,8 @@ MOBILE_API_URL = "https://mercury.terrakaffeservice.com/api"
 CONF_REFRESH_TOKEN = "refresh_token"  # noqa: S105 (config key, not a secret)
 CONF_DEVICE_ID = "device_id"
 
-UPDATE_INTERVAL = 30  # seconds
+UPDATE_INTERVAL = 30  # seconds (asleep / unknown)
+UPDATE_INTERVAL_AWAKE = 5  # seconds (while the machine is on)
 REQUEST_TIMEOUT = 30  # seconds
 # Live updates can arrive in bursts; read the state at most this often.
 REFRESH_COOLDOWN = 2  # seconds

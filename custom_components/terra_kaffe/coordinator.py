@@ -24,6 +24,7 @@ from .const import (
     MANUFACTURER,
     REFRESH_COOLDOWN,
     UPDATE_INTERVAL,
+    UPDATE_INTERVAL_AWAKE,
 )
 from .push import TerraKaffePushListener
 from .twin import (
@@ -140,6 +141,15 @@ class TerraKaffeDataUpdateCoordinator(DataUpdateCoordinator[TerraKaffeData]):
             data.power,
             data.brew_status,
         )
+        # Poll faster while the machine is awake.
+        new_interval = timedelta(
+            seconds=UPDATE_INTERVAL_AWAKE
+            if data.online and data.power == POWER_AWAKE
+            else UPDATE_INTERVAL,
+        )
+        if self.update_interval != new_interval:
+            LOGGER.debug("Polling interval → %s", new_interval)
+            self.update_interval = new_interval
         return data
 
     # ---------------------------------------------------------------- actions

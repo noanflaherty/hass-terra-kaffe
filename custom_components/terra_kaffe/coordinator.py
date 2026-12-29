@@ -106,6 +106,7 @@ class TerraKaffeDataUpdateCoordinator(DataUpdateCoordinator[TerraKaffeData]):
         self.brew_armed_until: float | None = None
         self.brew_arm_switch: Any = None  # set by the switch platform
         self.push: TerraKaffePushListener | None = None
+        self._consecutive_errors: int = 0
 
     def start_push(self, session: ClientSession) -> None:
         """Listen for live updates until the config entry is unloaded."""
@@ -122,8 +123,11 @@ class TerraKaffeDataUpdateCoordinator(DataUpdateCoordinator[TerraKaffeData]):
         except TerraKaffeAuthError as err:
             raise ConfigEntryAuthFailed("Authentication failed") from err
         except TerraKaffeAPIError as err:
+            self._consecutive_errors += 1
+            self._apply_backoff()
             raise UpdateFailed(f"Error communicating with Terra Kaffe: {err}") from err
 
+        self._consecutive_errors = 0
         reported = raw.get("reported")
         twin = normalize_reported(reported)
         data = TerraKaffeData(
@@ -141,7 +145,11 @@ class TerraKaffeDataUpdateCoordinator(DataUpdateCoordinator[TerraKaffeData]):
             data.power,
             data.brew_status,
         )
-        # Poll faster while the machine is awake.
+        self._adjust_interval(data)
+        return data
+
+    def _adjust_interval(self, data: TerraKaffeData) -> None:
+        """Poll faster while the machine is awake."""
         new_interval = timedelta(
             seconds=UPDATE_INTERVAL_AWAKE
             if data.online and data.power == POWER_AWAKE
@@ -150,7 +158,18 @@ class TerraKaffeDataUpdateCoordinator(DataUpdateCoordinator[TerraKaffeData]):
         if self.update_interval != new_interval:
             LOGGER.debug("Polling interval → %s", new_interval)
             self.update_interval = new_interval
-        return data
+
+    def _apply_backoff(self) -> None:
+        """Slow down after consecutive poll failures (max 5 minutes)."""
+        backoff = min(UPDATE_INTERVAL * (2 ** self._consecutive_errors), 300)
+        new_interval = timedelta(seconds=backoff)
+        if self.update_interval != new_interval:
+            LOGGER.warning(
+                "Poll failed %d times, backing off to %s",
+                self._consecutive_errors,
+                new_interval,
+            )
+            self.update_interval = new_interval
 
     # ---------------------------------------------------------------- actions
 

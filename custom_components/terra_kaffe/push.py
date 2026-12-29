@@ -107,14 +107,19 @@ class TerraKaffePushListener:
         self.role_kinds = sorted({".".join(r.split(".")[:2]) for r in roles})
 
         claims = _decode_jwt_claims(url)
-        safe_claims = {
-            k: v for k, v in claims.items()
-            if k not in ("iat", "exp", "nbf", "aud", "sub")
-        }
+        claim_keys = sorted(claims.keys())
         LOGGER.debug(
-            "Live updates: %d roles (%s), %d groups to join, claims=%s",
-            len(roles), self.role_kinds, len(groups), safe_claims,
+            "Live updates: %d roles (%s), %d groups to join, "
+            "claim_keys=%s, sub=%s",
+            len(roles), self.role_kinds, len(groups),
+            claim_keys, claims.get("sub", "(none)"),
         )
+        # Log the hub name from the URL path for diagnostics.
+        try:
+            path = URL(url).path
+            LOGGER.debug("Live updates hub path: %s", path)
+        except Exception:
+            pass
         async with self._session.ws_connect(
             url, heartbeat=HEARTBEAT, protocols=(SUBPROTOCOL,)
         ) as ws:

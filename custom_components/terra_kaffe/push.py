@@ -90,7 +90,7 @@ class TerraKaffePushListener:
             started = time.monotonic()
             try:
                 await self._listen_once()
-            except (TerraKaffeAPIError, ClientError, TimeoutError) as err:
+            except (TerraKaffeAPIError, ClientError, TimeoutError, ValueError) as err:
                 # Only the type: the error text can contain the URL, and the
                 # URL contains an access token.
                 LOGGER.debug("Live updates unavailable: %s", type(err).__name__)
@@ -106,20 +106,10 @@ class TerraKaffePushListener:
         self.groups = len(groups)
         self.role_kinds = sorted({".".join(r.split(".")[:2]) for r in roles})
 
-        claims = _decode_jwt_claims(url)
-        claim_keys = sorted(claims.keys())
         LOGGER.debug(
-            "Live updates: %d roles (%s), %d groups to join, "
-            "claim_keys=%s, sub=%s",
+            "Live updates: %d roles (%s), %d groups to join",
             len(roles), self.role_kinds, len(groups),
-            claim_keys, claims.get("sub", "(none)"),
         )
-        # Log the hub name from the URL path for diagnostics.
-        try:
-            path = URL(url).path
-            LOGGER.debug("Live updates hub path: %s", path)
-        except Exception:
-            pass
         async with self._session.ws_connect(
             url, heartbeat=HEARTBEAT, protocols=(SUBPROTOCOL,)
         ) as ws:
@@ -133,10 +123,6 @@ class TerraKaffePushListener:
                 # Catch up on anything that changed while disconnected.
                 await self._on_change()
                 async for msg in ws:
-                    LOGGER.debug(
-                        "Live updates frame: type=%s data=%s",
-                        msg.type, msg.data[:500] if isinstance(msg.data, str) else msg.data,
-                    )
                     if is_change(msg.type, msg.data):
                         self.messages += 1
                         await self._on_change()

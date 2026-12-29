@@ -20,7 +20,7 @@ from custom_components.terra_kaffe.api import (
 from custom_components.terra_kaffe.diagnostics import (
     async_get_config_entry_diagnostics,
 )
-from custom_components.terra_kaffe.push import TerraKaffePushListener, token_roles
+from custom_components.terra_kaffe.push import SUBPROTOCOL, TerraKaffePushListener, token_roles
 
 from .test_integration import DEVICE, TWIN_URL, calls, setup_entry
 
@@ -66,6 +66,7 @@ class FakeSocket:
     """A websocket that delivers the given messages and then closes."""
 
     close_code = 1000
+    protocol = SUBPROTOCOL
 
     def __init__(self, *types):
         self._types = types

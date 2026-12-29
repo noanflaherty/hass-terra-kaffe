@@ -290,7 +290,7 @@ async def test_live_firmware_entities(hass: HomeAssistant, aioclient_mock):
     by = lambda suffix: next((s for e, s in states.items() if e.endswith(suffix)), None)
     assert by("_brewing_status").state == "done"
     assert by("_power_status").state == "awake"
-    assert by("_grind_setting").state == "2"
+    assert by("_grind_setting").state == "2.0"
     assert by("_brew_unit_cleaning_remaining").state == "0"
     # Values this firmware does not report get no entity at all.
     assert by("_brewing_progress") is None

@@ -24,6 +24,8 @@ CONF_DEVICE_ID = "device_id"
 
 UPDATE_INTERVAL = 30  # seconds
 REQUEST_TIMEOUT = 30  # seconds
+# Live updates can arrive in bursts; read the state at most this often.
+REFRESH_COOLDOWN = 2  # seconds
 
 # Remote brewing must be armed first; it disarms after one drink or this long.
 BREW_ARM_TIMEOUT = 600  # seconds

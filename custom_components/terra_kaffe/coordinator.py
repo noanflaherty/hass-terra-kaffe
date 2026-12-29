@@ -7,9 +7,11 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Any
 
+from aiohttp import ClientSession
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -20,8 +22,10 @@ from .const import (
     DOMAIN,
     LOGGER,
     MANUFACTURER,
+    REFRESH_COOLDOWN,
     UPDATE_INTERVAL,
 )
+from .push import TerraKaffePushListener
 from .twin import (
     BREW_IDLE_STATES,
     POWER_AWAKE,
@@ -46,6 +50,11 @@ class TerraKaffeData:
     connection_state: str | None = None
     last_activity_time: str | None = None
     raw: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def online(self) -> bool:
+        """False only when the cloud says the machine is not connected."""
+        return self.connection_state in (None, "Connected")
 
     @property
     def power(self) -> int | None:
@@ -76,6 +85,9 @@ class TerraKaffeDataUpdateCoordinator(DataUpdateCoordinator[TerraKaffeData]):
             config_entry=config_entry,
             name=DOMAIN,
             update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            request_refresh_debouncer=Debouncer(
+                hass, LOGGER, cooldown=REFRESH_COOLDOWN, immediate=True
+            ),
         )
         self.api = api
         self.device_id: str = config_entry.data[CONF_DEVICE_ID]
@@ -83,6 +95,16 @@ class TerraKaffeDataUpdateCoordinator(DataUpdateCoordinator[TerraKaffeData]):
         # allowed. None = not armed. Never persisted, so a restart disarms.
         self.brew_armed_until: float | None = None
         self.brew_arm_switch: Any = None  # set by the switch platform
+        self.push: TerraKaffePushListener | None = None
+
+    def start_push(self, session: ClientSession) -> None:
+        """Listen for live updates until the config entry is unloaded."""
+        self.push = TerraKaffePushListener(
+            session, self.api, self.device_id, self.async_request_refresh
+        )
+        self.config_entry.async_create_background_task(
+            self.hass, self.push.run(), f"{DOMAIN} live updates"
+        )
 
     async def _async_update_data(self) -> TerraKaffeData:
         try:
@@ -153,7 +175,7 @@ class TerraKaffeDataUpdateCoordinator(DataUpdateCoordinator[TerraKaffeData]):
         data = self.data
         if data is None:
             raise HomeAssistantError("Machine state is not known yet.")
-        if data.connection_state not in (None, "Connected"):
+        if not data.online:
             raise HomeAssistantError("The machine is offline.")
         if data.power != POWER_AWAKE:
             raise HomeAssistantError(

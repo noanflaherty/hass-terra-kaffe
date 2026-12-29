@@ -35,7 +35,7 @@ The client is public, so there is no secret. Calls to the device API carry
 | Change settings | `PUT devices/{id}/twin` | `{"desired": {...}}`, merge semantics |
 | Brew | `POST devices/{id}/command` | `{"drink_order": "<order>"}`, max 90 characters |
 | Cancel | `POST devices/{id}/command` | `{"cancel_brew": true}` |
-| Live updates | `GET devices/{id}/websocket` | returns a short-lived Azure Web PubSub URL (not used here) |
+| Live updates | `GET devices/{id}/websocket` | returns a short-lived Azure Web PubSub URL |
 
 ## Drink orders
 

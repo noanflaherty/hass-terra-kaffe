@@ -51,10 +51,15 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
     data = entry.runtime_data.data
+    push = entry.runtime_data.push
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
         "flat_keys": data.flat_keys if data else None,
         "connection_state": data.connection_state if data else None,
+        "live_updates": {
+            "connected": push.connected if push else False,
+            "messages": push.messages if push else 0,
+        },
         "last_activity_time": data.last_activity_time if data else None,
         "normalized_twin": async_redact_data(data.twin, TO_REDACT) if data else None,
         "raw_twin": async_redact_data(data.raw, TO_REDACT) if data else None,

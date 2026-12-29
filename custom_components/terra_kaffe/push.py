@@ -99,19 +99,29 @@ class TerraKaffePushListener:
         groups = [r.removeprefix(_JOIN_ROLE) for r in roles if r.startswith(_JOIN_ROLE)]
         self.groups = len(groups)
         self.role_kinds = sorted({".".join(r.split(".")[:2]) for r in roles})
+        LOGGER.debug(
+            "Live updates: %d roles (%s), %d groups to join",
+            len(roles), self.role_kinds, len(groups),
+        )
         async with self._session.ws_connect(
             url, heartbeat=HEARTBEAT, protocols=(SUBPROTOCOL,)
         ) as ws:
-            LOGGER.debug("Live updates connected")
+            LOGGER.debug("Live updates connected (protocol=%s)", ws.protocol)
             self.connected = True
             try:
                 for ack_id, group in enumerate(groups, 1):
+                    LOGGER.debug("Live updates: joining group %s (ack=%d)", group, ack_id)
                     await ws.send_json(
                         {"type": "joinGroup", "group": group, "ackId": ack_id}
                     )
                 # Catch up on anything that changed while disconnected.
                 await self._on_change()
                 async for msg in ws:
+                    LOGGER.debug(
+                        "Live updates frame: type=%s data=%s",
+                        msg.type,
+                        msg.data[:200] if isinstance(msg.data, str) else type(msg.data).__name__,
+                    )
                     if is_change(msg.type, msg.data):
                         self.messages += 1
                         await self._on_change()

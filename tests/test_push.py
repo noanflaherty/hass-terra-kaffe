@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -18,11 +20,18 @@ from custom_components.terra_kaffe.api import (
 from custom_components.terra_kaffe.diagnostics import (
     async_get_config_entry_diagnostics,
 )
-from custom_components.terra_kaffe.push import TerraKaffePushListener
+from custom_components.terra_kaffe.push import TerraKaffePushListener, token_roles
 
 from .test_integration import DEVICE, TWIN_URL, calls, setup_entry
 
-URL = "wss://tk.webpubsub.azure.com/client/hubs/h?access_token=SECRET"
+
+def make_url(claims):
+    payload = base64.urlsafe_b64encode(json.dumps(claims).encode()).decode()
+    token = f"head.{payload.rstrip('=')}.SECRET"
+    return f"wss://tk.webpubsub.azure.com/client/hubs/h?access_token={token}"
+
+
+URL = make_url({"role": ["webpubsub.joinLeaveGroup.dev.1", "webpubsub.other"]})
 REAL_RUN = TerraKaffePushListener.run
 
 
@@ -60,6 +69,10 @@ class FakeSocket:
 
     def __init__(self, *types):
         self._types = types
+        self.sent = []
+
+    async def send_json(self, body):
+        self.sent.append(body)
 
     async def __aenter__(self):
         return self
@@ -69,7 +82,10 @@ class FakeSocket:
 
     async def __aiter__(self):
         for kind in self._types:
-            yield SimpleNamespace(type=kind)
+            data = "not json"
+            if isinstance(kind, dict):
+                kind, data = WSMsgType.TEXT, json.dumps(kind)
+            yield SimpleNamespace(type=kind, data=data)
 
 
 async def run_listener(connect_results, cycles):
@@ -78,6 +94,7 @@ async def run_listener(connect_results, cycles):
 
     def ws_connect(url, **kwargs):
         assert url == URL
+        assert kwargs["protocols"] == ("json.webpubsub.azure.v1",)
         result = next(results)
         if isinstance(result, Exception):
             raise result
@@ -111,6 +128,35 @@ async def test_messages_trigger_a_refresh():
     assert listener.connected is False
 
 
+async def test_joins_granted_groups_and_ignores_housekeeping():
+    socket = FakeSocket(
+        {"type": "system", "event": "connected"},
+        {"type": "ack", "ackId": 1, "success": True},
+        {"type": "message", "from": "group", "data": {}},
+    )
+    listener, on_change, _ = await run_listener([socket], 1)
+    assert socket.sent == [{"type": "joinGroup", "group": "dev.1", "ackId": 1}]
+    assert listener.messages == 1
+    assert on_change.await_count == 2
+    assert listener.groups == 1
+    assert listener.role_kinds == ["webpubsub.joinLeaveGroup", "webpubsub.other"]
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (make_url({"role": "webpubsub.sendToGroup"}), ["webpubsub.sendToGroup"]),
+        (make_url({"role": 5}), []),
+        (make_url({}), []),
+        (make_url([]), []),
+        ("wss://x.webpubsub.azure.com/?access_token=opaque", []),
+        ("wss://x.webpubsub.azure.com/", []),
+    ],
+)
+def test_token_roles_tolerates_anything(url, expected):
+    assert token_roles(url) == expected
+
+
 async def test_backoff_and_no_url_in_logs(caplog):
     caplog.set_level("DEBUG")
     _, _, delays = await run_listener([ClientConnectionError(URL)] * 9, 9)
@@ -133,5 +179,10 @@ async def test_push_starts_with_the_entry_and_refreshes(hass, aioclient_mock, no
     await hass.async_block_till_done()
     assert len(calls(aioclient_mock, "GET", TWIN_URL)) == before + 1
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
-    assert diagnostics["live_updates"] == {"connected": False, "messages": 0}
+    assert diagnostics["live_updates"] == {
+        "connected": False,
+        "messages": 0,
+        "groups": 0,
+        "role_kinds": [],
+    }
     assert await hass.config_entries.async_unload(entry.entry_id)

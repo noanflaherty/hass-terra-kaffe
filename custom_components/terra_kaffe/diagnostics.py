@@ -59,6 +59,8 @@ async def async_get_config_entry_diagnostics(
         "live_updates": {
             "connected": push.connected if push else False,
             "messages": push.messages if push else 0,
+            "groups": push.groups if push else 0,
+            "role_kinds": push.role_kinds if push else [],
         },
         "last_activity_time": data.last_activity_time if data else None,
         "normalized_twin": async_redact_data(data.twin, TO_REDACT) if data else None,
